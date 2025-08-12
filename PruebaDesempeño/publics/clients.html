@@ -1,0 +1,135 @@
+<!-- public/clients.html -->
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Clients - Dashboard</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+</head>
+<body>
+  <div class="container py-4">
+    <h1 class="mb-4">Clients (CRUD)</h1>
+
+    <div class="card mb-4">
+      <div class="card-body">
+        <form id="client-form">
+          <input type="hidden" id="client-id" />
+          <div class="row g-2">
+            <div class="col-md-5">
+              <input id="name" class="form-control" placeholder="Full name" required />
+            </div>
+            <div class="col-md-4">
+              <input id="email" type="email" class="form-control" placeholder="Email" required />
+            </div>
+            <div class="col-md-3 d-flex gap-2">
+              <button type="submit" class="btn btn-primary" id="saveBtn">Save</button>
+              <button type="button" class="btn btn-secondary" id="resetBtn">Reset</button>
+            </div>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <div id="alert-placeholder"></div>
+
+    <table class="table table-striped" id="clients-table">
+      <thead>
+        <tr>
+          <th>ID</th><th>Name</th><th>Email</th><th>Phone</th><th>Actions</th>
+        </tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+  </div>
+
+  <script>
+    const API = "/api/clients";
+
+    async function listClients() {
+      const res = await fetch(API);
+      const data = await res.json();
+      const tbody = document.querySelector("#clients-table tbody");
+      tbody.innerHTML = "";
+      data.forEach(c => {
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td>${c.id}</td>
+          <td>${c.name}</td>
+          <td>${c.email}</td>
+          <td>${c.phone || ''}</td>
+          <td>
+            <button class="btn btn-sm btn-info" onclick="editClient(${c.id})">Edit</button>
+            <button class="btn btn-sm btn-danger" onclick="deleteClient(${c.id})">Delete</button>
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    async function editClient(id) {
+      const res = await fetch(API + "/" + id);
+      const c = await res.json();
+      document.getElementById("client-id").value = c.id;
+      document.getElementById("name").value = c.name;
+      document.getElementById("email").value = c.email;
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    async function deleteClient(id) {
+      if (!confirm("Delete client?")) return;
+      await fetch(API + "/" + id, { method: "DELETE" });
+      showAlert("Client deleted", "success");
+      listClients();
+    }
+
+    document.getElementById("client-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const id = document.getElementById("client-id").value;
+      const payload = {
+        name: document.getElementById("name").value.trim(),
+        email: document.getElementById("email").value.trim()
+      };
+      if (!payload.name || !payload.email) {
+        showAlert("Name and email are required", "danger");
+        return;
+      }
+      const method = id ? "PUT" : "POST";
+      const url = id ? `${API}/${id}` : API;
+      const res = await fetch(url, {
+        method,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+      if (res.ok) {
+        showAlert(data.message || "Saved", "success");
+        document.getElementById("client-form").reset();
+        document.getElementById("client-id").value = "";
+        listClients();
+      } else {
+        showAlert(data.error || "Error", "danger");
+      }
+    });
+
+    document.getElementById("resetBtn").addEventListener("click", () => {
+      document.getElementById("client-form").reset();
+      document.getElementById("client-id").value = "";
+    });
+
+    function showAlert(message, type = "info") {
+      const placeholder = document.getElementById("alert-placeholder");
+      placeholder.innerHTML = `
+        <div class="alert alert-${type} alert-dismissible" role="alert">
+          ${message}
+          <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>`;
+      setTimeout(() => { placeholder.innerHTML = ""; }, 4000);
+    }
+
+    // Init
+    listClients();
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>
